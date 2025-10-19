@@ -1500,7 +1500,7 @@ class ConsoleTool(object):
             return command.run(args)
         except MissingAccountData as e:
             logger.exception('ConsoleTool missing account data error')
-            self._print_stderr('ERROR: %s  Use: b2 authorize-account' % (str(e),))
+            self._print_stderr((str(e),) % 'ERROR: %s  Use: b2 authorize-account')
             return 1
         except B2Error as e:
             logger.exception('ConsoleTool command error')
