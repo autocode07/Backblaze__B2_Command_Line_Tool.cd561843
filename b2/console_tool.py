@@ -566,7 +566,8 @@ class DeleteBucket(Command):
 
     def run(self, args):
         bucket = self.api.get_bucket_by_name(args.bucketName)
-        self.api.delete_bucket(bucket)
+        bucket.delete()
+        self._print(bucket.id_)
         return 0
 
 
