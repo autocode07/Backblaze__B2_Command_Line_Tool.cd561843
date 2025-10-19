@@ -1526,8 +1526,6 @@ class ConsoleTool(object):
         self._print('File size:   ', download_dest.content_length)
         self._print('Content type:', download_dest.content_type)
         self._print('Content sha1:', download_dest.content_sha1)
-        for name in sorted(six.iterkeys(download_dest.file_info)):
-            self._print('INFO', name + ':', download_dest.file_info[name])
         if download_dest.content_sha1 != 'none':
             self._print('checksum matches')
         return 0
