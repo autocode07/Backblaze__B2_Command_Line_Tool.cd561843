@@ -1059,35 +1059,6 @@ class Ls(Command):
         parser.add_argument('bucketName')
         parser.add_argument('folderName', nargs='?')
 
-    def run(self, args):
-        if args.folderName is None:
-            start_file_name = ""
-        else:
-            start_file_name = args.folderName
-            if not start_file_name.endswith('/'):
-                start_file_name += '/'
-
-        bucket = self.api.get_bucket_by_name(args.bucketName)
-        generator = bucket.ls(
-            start_file_name,
-            show_versions=args.versions,
-            recursive=args.recursive,
-        )
-
-        if args.json:
-            self._print_json([file_version_info for file_version_info, _ in generator])
-            return 0
-
-        for file_version_info, folder_name in generator:
-            if not args.long:
-                self._print(folder_name or file_version_info.file_name)
-            elif folder_name is not None:
-                self._print(FileVersionInfo.format_folder_ls_entry(folder_name))
-            else:
-                self._print(file_version_info.format_ls_entry())
-
-        return 0
-
 
 @B2.register_subcommand
 class MakeUrl(Command):
@@ -1423,42 +1394,12 @@ class UploadFile(Command):
 
     @classmethod
     def _setup_parser(cls, parser):
-        parser.add_argument('--noProgress', action='store_true')
-        parser.add_argument('--quiet', action='store_true')
-        parser.add_argument('--contentType')
-        parser.add_argument('--minPartSize', type=int)
-        parser.add_argument('--sha1')
-        parser.add_argument('--threads', type=int, default=10)
-        parser.add_argument('--info', action='append', default=[])
-        parser.add_argument('bucketName')
-        parser.add_argument('localFilePath')
-        parser.add_argument('b2FileName')
+        """TODO: Implement this function"""
+        pass
 
     def run(self, args):
-        file_infos = self._parse_file_infos(args.info)
-
-        if SRC_LAST_MODIFIED_MILLIS not in file_infos:
-            file_infos[SRC_LAST_MODIFIED_MILLIS] = str(
-                int(os.path.getmtime(args.localFilePath) * 1000)
-            )
-
-        self.api.services.upload_manager.set_thread_pool_size(args.threads)
-
-        bucket = self.api.get_bucket_by_name(args.bucketName)
-        file_info = bucket.upload_local_file(
-            local_file=args.localFilePath,
-            file_name=args.b2FileName,
-            content_type=args.contentType,
-            file_infos=file_infos,
-            sha1_sum=args.sha1,
-            min_part_size=args.minPartSize,
-            progress_listener=make_progress_listener(args.localFilePath, args.noProgress),
-        )
-        if not args.quiet:
-            self._print("URL by file name: " + bucket.get_download_url(args.b2FileName))
-            self._print("URL by fileId: " + self.api.get_download_url_for_fileid(file_info.id_))
-        self._print_json(file_info)
-        return 0
+        """TODO: Implement this function"""
+        pass
 
 
 @B2.register_subcommand
@@ -1501,100 +1442,39 @@ class ConsoleTool(object):
         except MissingAccountData as e:
             logger.exception('ConsoleTool missing account data error')
             self._print_stderr('ERROR: %s  Use: b2 authorize-account' % (str(e),))
-            return 1
-        except B2Error as e:
-            logger.exception('ConsoleTool command error')
-            self._print_stderr('ERROR: %s' % (str(e),))
-            return 1
-        except KeyboardInterrupt:
-            logger.exception('ConsoleTool command interrupt')
-            self._print('\nInterrupted.  Shutting down...\n')
-            return 1
-        except Exception:
-            logger.exception('ConsoleTool unexpected exception')
-            raise
+class ConsoleTool(object):
+    """
+    Implements the commands available in the B2 command-line tool
+    using the B2Api library.
+
+    Uses the StoredAccountInfo object to keep account data in
+    {B2_ACCOUNT_INFO_DEFAULT_FILE} between runs.
+    """
+
+    def __init__(self, b2_api, stdout, stderr):
+        """TODO: Implement this function"""
+        pass
+
+    def run_command(self, argv):
+        """TODO: Implement this function"""
+        pass
 
     def _print(self, *args, **kwargs):
-        print(*args, file=self.stdout, **kwargs)
+        """TODO: Implement this function"""
+        pass
 
     def _print_stderr(self, *args, **kwargs):
-        print(*args, file=self.stderr, **kwargs)
+        """TODO: Implement this function"""
+        pass
 
     def _print_download_info(self, download_dest):
-        self._print('File name:   ', download_dest.file_name)
-        self._print('File id:     ', download_dest.file_id)
-        self._print('File size:   ', download_dest.content_length)
-        self._print('Content type:', download_dest.content_type)
-        self._print('Content sha1:', download_dest.content_sha1)
-        for name in sorted(six.iterkeys(download_dest.file_info)):
-            self._print('INFO', name + ':', download_dest.file_info[name])
-        if download_dest.content_sha1 != 'none':
-            self._print('checksum matches')
-        return 0
+        """TODO: Implement this function"""
+        pass
 
     @classmethod
     def _setup_logging(cls, args, command, argv):
-        if args.logConfig:
-            logging.config.fileConfig(args.logConfig)
-        elif args.verbose:
-            logging.basicConfig(level=logging.DEBUG)
-        elif args.debugLogs:
-            formatter = logging.Formatter(
-                '%(asctime)s\t%(process)d\t%(thread)d\t%(name)s\t%(levelname)s\t%(message)s'
-            )
-            formatter.converter = time.gmtime
-            handler = logging.FileHandler('b2_cli.log')
-            handler.setLevel(logging.DEBUG)
-            handler.setFormatter(formatter)
-
-            b2_logger = logging.getLogger('b2')
-            b2_logger.setLevel(logging.DEBUG)
-            b2_logger.addHandler(handler)
-            b2_logger.propagate = False
-
-        logger.info('// %s %s %s \\\\', SEPARATOR, VERSION.center(8), SEPARATOR)
-        logger.debug('platform is %s', platform.platform())
-        logger.debug(
-            'Python version is %s %s', platform.python_implementation(),
-            sys.version.replace('\n', ' ')
-        )
-        logger.debug('b2sdk version is %s', b2sdk_version)
-        logger.debug('locale is %s', locale.getdefaultlocale())
-        logger.debug('filesystem encoding is %s', sys.getfilesystemencoding())
-
-        if command.FORBID_LOGGING_ARGUMENTS:
-            logger.info('starting command [%s] (arguments hidden)', command)
-        else:
-            logger.info('starting command [%s] with arguments: %s', command, argv)
-
-
-# used by Sphinx
-get_parser = B2.get_parser
-
-
-def decode_sys_argv():
-    """
-    Returns the command-line arguments as unicode strings, decoding
-    whatever format they are in.
-
-    https://stackoverflow.com/questions/846850/read-unicode-characters-from-command-line-arguments-in-python-2-x-on-windows
-    """
-    if six.PY2:
-        encoding = sys.getfilesystemencoding()
-        return [arg.decode(encoding) for arg in sys.argv]
-    return sys.argv
-
-
-# TODO: import from b2sdk as soon as we rely on 1.0.0
-class InvalidArgument(B2Error):
-    """
-    Raised when one or more arguments are invalid
-    """
-
-    def __init__(self, parameter_name, message):
-        """
-        :param parameter_name: name of the function argument
-        :param message: brief explanation of misconfiguration
+        """TODO: Implement this function"""
+        pass
         """
         super(InvalidArgument, self).__init__()
         self.parameter_name = parameter_name
