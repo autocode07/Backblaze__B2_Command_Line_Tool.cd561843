@@ -1514,8 +1514,9 @@ class ConsoleTool(object):
             logger.exception('ConsoleTool unexpected exception')
             raise
 
-    def _print(self, *args, **kwargs):
-        print(*args, file=self.stdout, **kwargs)
+    def _print(self):
+        """TODO: Implement this function"""
+        pass
 
     def _print_stderr(self, *args, **kwargs):
         print(*args, file=self.stderr, **kwargs)
@@ -1599,8 +1600,9 @@ class InvalidArgument(B2Error):
         super(InvalidArgument, self).__init__()
         self.parameter_name = parameter_name
         self.message = message
-
     def __str__(self):
+        """TODO: Implement this function"""
+        raise NotImplementedError("Cannot implement __str__ without seeing the class definition and attributes")
         return "%s %s" % (self.parameter_name, self.message)
 
 
