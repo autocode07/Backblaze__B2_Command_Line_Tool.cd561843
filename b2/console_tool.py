@@ -119,11 +119,39 @@ class Command(object):
     # The registry for the subcommands, should be reinitialized  in subclass
     subcommands_registry = None
 
+    def run(self, args):
+        pass
+
+    def _print(self, *args):
+        self._print_helper(self.stdout, self.stdout.encoding, 'stdout', *args)
+
+    def _print_json(self, data):
+        self._print(json.dumps(data, indent=4, sort_keys=True, cls=B2CliJsonEncoder))
+
     def __init__(self, console_tool):
         self.console_tool = console_tool
         self.api = console_tool.api
         self.stdout = console_tool.stdout
         self.stderr = console_tool.stderr
+
+    @classmethod
+    def _setup_parser(cls, parser):
+        pass
+
+    def _print_helper(self, descriptor, descriptor_encoding, descriptor_name, *args):
+        try:
+            descriptor.write(' '.join(args))
+        except UnicodeEncodeError:
+            sys.stderr.write(
+                "\nWARNING: Unable to print unicode.  Encoding for %s is: '%s'\n" % (
+                    descriptor_name,
+                    descriptor_encoding,
+                )
+            )
+            sys.stderr.write("Trying to print: %s\n" % (repr(args),))
+            args = [arg.encode('ascii', 'backslashreplace').decode() for arg in args]
+            descriptor.write(' '.join(args))
+        descriptor.write('\n')
 
     @classmethod
     def name_and_alias(cls):
@@ -132,16 +160,6 @@ class Command(object):
         if '-' in name:
             alias = name.replace('-', '_')
         return name, alias
-
-    @classmethod
-    def register_subcommand(cls, command_class):
-        assert cls.subcommands_registry is not None, 'Initialize the registry class'
-        name, alias = command_class.name_and_alias()
-        decorator = cls.subcommands_registry.register(key=name)(command_class)
-        # Register alias if present
-        if alias is not None:
-            cls.subcommands_registry[alias] = command_class
-        return decorator
 
     @classmethod
     def get_parser(cls, subparsers=None, parents=None):
@@ -183,12 +201,18 @@ class Command(object):
 
         return parser
 
-    def run(self, args):
-        pass
-
     @classmethod
-    def _setup_parser(cls, parser):
-        pass
+    def register_subcommand(cls, command_class):
+        assert cls.subcommands_registry is not None, 'Initialize the registry class'
+        name, alias = command_class.name_and_alias()
+        decorator = cls.subcommands_registry.register(key=name)(command_class)
+        # Register alias if present
+        if alias is not None:
+            cls.subcommands_registry[alias] = command_class
+        return decorator
+
+    def _print_stderr(self, *args, **kwargs):
+        self._print_helper(self.stderr, self.stderr.encoding, 'stderr', *args)
 
     @classmethod
     def _parse_file_infos(cls, args_info):
@@ -199,30 +223,6 @@ class Command(object):
                 raise BadFileInfo(info)
             file_infos[parts[0]] = parts[1]
         return file_infos
-
-    def _print(self, *args):
-        self._print_helper(self.stdout, self.stdout.encoding, 'stdout', *args)
-
-    def _print_json(self, data):
-        self._print(json.dumps(data, indent=4, sort_keys=True, cls=B2CliJsonEncoder))
-
-    def _print_stderr(self, *args, **kwargs):
-        self._print_helper(self.stderr, self.stderr.encoding, 'stderr', *args)
-
-    def _print_helper(self, descriptor, descriptor_encoding, descriptor_name, *args):
-        try:
-            descriptor.write(' '.join(args))
-        except UnicodeEncodeError:
-            sys.stderr.write(
-                "\nWARNING: Unable to print unicode.  Encoding for %s is: '%s'\n" % (
-                    descriptor_name,
-                    descriptor_encoding,
-                )
-            )
-            sys.stderr.write("Trying to print: %s\n" % (repr(args),))
-            args = [arg.encode('ascii', 'backslashreplace').decode() for arg in args]
-            descriptor.write(' '.join(args))
-        descriptor.write('\n')
 
     def __str__(self):
         return '%s.%s' % (self.__class__.__module__, self.__class__.__name__)
