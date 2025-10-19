@@ -130,7 +130,7 @@ class Command(object):
         name = mixed_case_to_hyphens(cls.__name__)
         alias = None
         if '-' in name:
-            alias = name.replace('-', '_')
+            pass
         return name, alias
 
     @classmethod
