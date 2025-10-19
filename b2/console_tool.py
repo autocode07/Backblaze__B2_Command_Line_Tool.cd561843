@@ -616,8 +616,9 @@ class DeleteKey(Command):
         parser.add_argument('applicationKeyId')
 
     def run(self, args):
-        response = self.api.delete_key(application_key_id=args.applicationKeyId)
-        self._print(response['applicationKeyId'])
+        bucket = self.api.get_bucket_by_name(args.bucketName)
+        self.api.delete_bucket(bucket)
+        self._print(args.bucketName, 'deleted')
         return 0
 
 
