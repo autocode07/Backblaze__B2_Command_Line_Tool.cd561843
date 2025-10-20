@@ -1482,90 +1482,90 @@ class ConsoleTool(object):
     """
 
     def __init__(self, b2_api, stdout, stderr):
+        """Initialize the console tool with B2 API and output streams."""
         self.api = b2_api
         self.stdout = stdout
         self.stderr = stderr
 
     def run_command(self, argv):
+        """Parse command line arguments and run the appropriate command."""
         signal.signal(signal.SIGINT, keyboard_interrupt_handler)
-        b2_command = B2(self)
-        args = b2_command.get_parser().parse_args(argv[1:])
-
-        command_class = b2_command.run(args)
-        command = command_class(self)
-
-        self._setup_logging(args, command, argv)
-
+        
         try:
+            parser = B2.get_parser()
+            args = parser.parse_args(argv[1:])
+            
+            # Get the command class
+            command_class = B2.subcommands_registry.get_class(args.command)
+            command = command_class(self)
+            
+            # Set up logging
+            self._setup_logging(args, command, argv)
+            
+            # Log the command being run (but not if it contains sensitive info)
+            if not command.FORBID_LOGGING_ARGUMENTS:
+                logger.info('//%s %s %s //', SEPARATOR, ' '.join(argv), SEPARATOR)
+            else:
+                logger.info('//%s %s %s //', SEPARATOR, 'FORBIDDEN', SEPARATOR)
+            
+            # Run the command
             return command.run(args)
-        except MissingAccountData as e:
-            logger.exception('ConsoleTool missing account data error')
-            self._print_stderr('ERROR: %s  Use: b2 authorize-account' % (str(e),))
+            
+        except KeyboardInterrupt:
+            self._print_stderr('Interrupted.')
             return 1
         except B2Error as e:
             logger.exception('ConsoleTool command error')
-            self._print_stderr('ERROR: %s' % (str(e),))
+            self._print_stderr('ERROR: ' + str(e))
             return 1
-        except KeyboardInterrupt:
-            logger.exception('ConsoleTool command interrupt')
-            self._print('\nInterrupted.  Shutting down...\n')
+        except Exception as e:
+            logger.exception('ConsoleTool unexpected error')
+            self._print_stderr('ERROR: ' + str(e))
             return 1
-        except Exception:
-            logger.exception('ConsoleTool unexpected exception')
-            raise
 
     def _print(self, *args, **kwargs):
-        print(*args, file=self.stdout, **kwargs)
+        """Print to stdout with proper encoding handling."""
+        self._print_helper(self.stdout, self.stdout.encoding, 'stdout', *args)
 
     def _print_stderr(self, *args, **kwargs):
-        print(*args, file=self.stderr, **kwargs)
+        """Print to stderr with proper encoding handling."""
+        self._print_helper(self.stderr, self.stderr.encoding, 'stderr', *args)
+
+    def _print_helper(self, descriptor, descriptor_encoding, descriptor_name, *args):
+        """Helper method to print with encoding error handling."""
+        try:
+            descriptor.write(' '.join(args))
+        except UnicodeEncodeError:
+            self.stderr.write(
+                "\nWARNING: Unable to print unicode.  Encoding for %s is: '%s'\n" % (
+                    descriptor_name,
+                    descriptor_encoding,
+                )
+            )
+            self.stderr.write("Trying to print: %s\n" % (repr(args),))
+            args = [arg.encode('ascii', 'backslashreplace').decode() for arg in args]
+            descriptor.write(' '.join(args))
+        descriptor.write('\n')
 
     def _print_download_info(self, download_dest):
-        self._print('File name:   ', download_dest.file_name)
+        """Print information about a downloaded file."""
+        self._print('File name:   ', download_dest.local_file_path)
         self._print('File id:     ', download_dest.file_id)
         self._print('File size:   ', download_dest.content_length)
         self._print('Content type:', download_dest.content_type)
         self._print('Content sha1:', download_dest.content_sha1)
-        for name in sorted(six.iterkeys(download_dest.file_info)):
-            self._print('INFO', name + ':', download_dest.file_info[name])
-        if download_dest.content_sha1 != 'none':
-            self._print('checksum matches')
-        return 0
 
     @classmethod
     def _setup_logging(cls, args, command, argv):
-        if args.logConfig:
+        """Set up logging configuration based on command line arguments."""
+        if hasattr(args, 'logConfig') and args.logConfig:
             logging.config.fileConfig(args.logConfig)
-        elif args.verbose:
+        elif hasattr(args, 'verbose') and args.verbose:
+            logging.basicConfig(level=logging.INFO)
+        elif hasattr(args, 'debugLogs') and args.debugLogs:
             logging.basicConfig(level=logging.DEBUG)
-        elif args.debugLogs:
-            formatter = logging.Formatter(
-                '%(asctime)s\t%(process)d\t%(thread)d\t%(name)s\t%(levelname)s\t%(message)s'
-            )
-            formatter.converter = time.gmtime
-            handler = logging.FileHandler('b2_cli.log')
-            handler.setLevel(logging.DEBUG)
-            handler.setFormatter(formatter)
-
-            b2_logger = logging.getLogger('b2')
-            b2_logger.setLevel(logging.DEBUG)
-            b2_logger.addHandler(handler)
-            b2_logger.propagate = False
-
-        logger.info('// %s %s %s \\\\', SEPARATOR, VERSION.center(8), SEPARATOR)
-        logger.debug('platform is %s', platform.platform())
-        logger.debug(
-            'Python version is %s %s', platform.python_implementation(),
-            sys.version.replace('\n', ' ')
-        )
-        logger.debug('b2sdk version is %s', b2sdk_version)
-        logger.debug('locale is %s', locale.getdefaultlocale())
-        logger.debug('filesystem encoding is %s', sys.getfilesystemencoding())
-
-        if command.FORBID_LOGGING_ARGUMENTS:
-            logger.info('starting command [%s] (arguments hidden)', command)
         else:
-            logger.info('starting command [%s] with arguments: %s', command, argv)
+            logging.basicConfig(level=logging.WARNING)
 
 
 # used by Sphinx
